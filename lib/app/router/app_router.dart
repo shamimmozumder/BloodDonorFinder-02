@@ -1,5 +1,7 @@
-import 'package:go_router/go_router.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../features/blood_donor/presentation/screens/splash_screen.dart';
 
 final GoRouter appRouter = GoRouter(
   initialLocation: '/',
@@ -7,11 +9,7 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       path: '/',
       builder: (context, state) {
-        return const Scaffold(
-          body: Center(
-            child: Text('Blood Donor Finder'),
-          ),
-        );
+        return const SplashScreen();
       },
     ),
   ],
