@@ -1,52 +1,47 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/models/donor_model.dart';
+import '../controllers/donor_controller.dart';
 
-class DonorListScreen extends StatefulWidget {
-  final List<DonorModel> donors;
-
-  const DonorListScreen({
-    super.key,
-    this.donors = const [],
-  });
+class DonorListScreen extends ConsumerStatefulWidget {
+  const DonorListScreen({super.key});
 
   @override
-  State<DonorListScreen> createState() => _DonorListScreenState();
+  ConsumerState<DonorListScreen> createState() =>
+      _DonorListScreenState();
 }
 
-class _DonorListScreenState extends State<DonorListScreen> {
+class _DonorListScreenState
+    extends ConsumerState<DonorListScreen> {
+
   static const Color primaryRed = Color(0xFFD50019);
 
+  // Blood groups
   final List<String> bloodGroups = const [
-    'A+',
-    'O+',
-    'B+',
-    'AB+',
-    'A-',
-    'O-',
-    'B-',
-    'AB-',
+    'A+', 'O+', 'B+', 'AB+', 'A-', 'O-', 'B-', 'AB-',
   ];
 
-  // Initially no blood group is selected.
+  // Selected blood groups
   final Set<String> selectedBloodGroups = {};
 
-  // Filter donors only when user selects blood groups.
-  // If nothing is selected, show all donors.
-  List<DonorModel> get filteredDonors {
+  // Scroll controller for pagination
+  final ScrollController _scrollController = ScrollController();
+
+  // Filter donors by selected blood groups
+  List<DonorModel> filterDonors(List<DonorModel> donors) {
     if (selectedBloodGroups.isEmpty) {
-      return widget.donors;
+      return donors;
     }
 
-    return widget.donors
-        .where(
-          (donor) =>
-          selectedBloodGroups.contains(donor.bloodGroup),
-    )
-        .toList();
+    return donors.where((donor) {
+      return selectedBloodGroups.contains(
+        donor.bloodGroup.toUpperCase(),
+      );
+    }).toList();
   }
 
-  // Select or unselect blood group.
+  // Select or unselect blood groups
   void toggleBloodGroup(String group) {
     setState(() {
       if (selectedBloodGroups.contains(group)) {
@@ -58,13 +53,44 @@ class _DonorListScreenState extends State<DonorListScreen> {
   }
 
   @override
+  void initState() {
+    super.initState();
+
+    // Listen to scroll position for pagination
+    _scrollController.addListener(_onScroll);
+  }
+
+  // Load next page when user reaches near bottom
+  void _onScroll() {
+    if (!_scrollController.hasClients) return;
+
+    if (_scrollController.position.extentAfter < 300) {
+      ref
+          .read(donorControllerProvider.notifier)
+          .loadNextPage();
+    }
+  }
+
+  @override
+  void dispose() {
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
+
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final topPadding = MediaQuery.of(context).padding.top;
+
+    // Listen to donor data from Riverpod
+    final donorState = ref.watch(donorControllerProvider);
 
     return Scaffold(
       backgroundColor: Colors.white,
       body: Column(
         children: [
+
           // Header section
           Container(
             height: 126 + topPadding,
@@ -123,7 +149,7 @@ class _DonorListScreenState extends State<DonorListScreen> {
             ),
           ),
 
-          // Blood group selector
+          // Blood group selection section
           Transform.translate(
             offset: const Offset(0, -8),
             child: Container(
@@ -197,33 +223,118 @@ class _DonorListScreenState extends State<DonorListScreen> {
             ),
           ),
 
-          // Donor list
+          // API data section
           Expanded(
-            child: filteredDonors.isEmpty
-                ? const Center(
-              child: Text(
-                'No donors found',
-                style: TextStyle(
-                  fontSize: 14,
-                  color: Colors.grey,
+            child: donorState.when(
+
+              // Loading state
+              loading: () => const Center(
+                child: CircularProgressIndicator(
+                  color: primaryRed,
                 ),
               ),
-            )
-                : ListView.separated(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 21,
-              ),
-              itemCount: filteredDonors.length,
-              separatorBuilder: (context, index) {
-                return const Divider(
-                  height: 1,
-                  color: Color(0xFFF0F0F0),
-                );
-              },
-              itemBuilder: (context, index) {
-                final donor = filteredDonors[index];
 
-                return _DonorItem(donor: donor);
+              // Error state
+              error: (error, stackTrace) => Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.error_outline,
+                        color: Colors.red,
+                        size: 40,
+                      ),
+
+                      const SizedBox(height: 10),
+
+                      const Text('Failed to load donors'),
+
+                      const SizedBox(height: 8),
+
+                      Text(
+                        error.toString(),
+                        textAlign: TextAlign.center,
+                        maxLines: 4,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+
+                      const SizedBox(height: 15),
+
+                      ElevatedButton(
+                        onPressed: () {
+                          ref
+                              .read(donorControllerProvider.notifier)
+                              .refreshDonors();
+                        },
+                        child: const Text('Retry'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+
+              // Success state
+              data: (pageData) {
+
+                // Get donor list from DonorPageModel
+                final donors = pageData.donors;
+
+                // Apply blood group filter
+                final filteredDonors = filterDonors(donors);
+
+                if (filteredDonors.isEmpty) {
+                  return const Center(
+                    child: Text(
+                      'No donors found',
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: Colors.grey,
+                      ),
+                    ),
+                  );
+                }
+
+                return ListView.separated(
+                  controller: _scrollController,
+
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 21,
+                  ),
+
+                  // Extra item for bottom loading indicator
+                  itemCount: filteredDonors.length +
+                      (pageData.nextPageUrl != null ? 1 : 0),
+
+                  separatorBuilder: (context, index) {
+                    return const Divider(
+                      height: 1,
+                      color: Color(0xFFF0F0F0),
+                    );
+                  },
+
+                  itemBuilder: (context, index) {
+
+                    // Bottom loading indicator
+                    if (index == filteredDonors.length) {
+                      return SizedBox(
+                        height: 65,
+                        child: Center(
+                          child: pageData.isLoadingMore
+                              ? const CircularProgressIndicator(
+                            color: primaryRed,
+                          )
+                              : const SizedBox.shrink(),
+                        ),
+                      );
+                    }
+
+                    final donor = filteredDonors[index];
+
+                    return _DonorItem(donor: donor);
+                  },
+                );
               },
             ),
           ),
@@ -233,7 +344,7 @@ class _DonorListScreenState extends State<DonorListScreen> {
   }
 }
 
-// Individual donor item
+// Individual donor row
 class _DonorItem extends StatelessWidget {
   final DonorModel donor;
 
@@ -244,9 +355,10 @@ class _DonorItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 70,
+      height: 74,
       child: Row(
         children: [
+
           // Blood group circle
           Container(
             width: 40,
@@ -262,7 +374,7 @@ class _DonorItem extends StatelessWidget {
             child: Text(
               donor.bloodGroup,
               style: const TextStyle(
-                fontSize: 14,
+                fontSize: 15,
                 fontWeight: FontWeight.bold,
                 color: Colors.black,
               ),
@@ -282,7 +394,7 @@ class _DonorItem extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    fontSize: 15,
+                    fontSize: 16,
                     fontWeight: FontWeight.w600,
                     color: Colors.black,
                   ),
@@ -295,7 +407,7 @@ class _DonorItem extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    fontSize: 12,
+                    fontSize: 13,
                     color: Color(0xFF999999),
                   ),
                 ),

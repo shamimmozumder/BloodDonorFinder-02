@@ -1,3 +1,12 @@
+```gitignore
+# Flutter / Dart
+.dart_tool/
+.packages
+.pub-cache/
+.pub/
+build/
+
+# Android / Gradle
 gradle-wrapper.jar
 /.gradle
 /captures/
@@ -7,8 +16,30 @@ gradle-wrapper.jar
 GeneratedPluginRegistrant.java
 .cxx/
 
-# Remember to never publicly share your keystore.
-# See https://flutter.dev/to/reference-keystore
+# iOS
+Pods/
+.build/
+.flutter-plugins
+.flutter-plugins-dependencies
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# Environment variables / API Secrets
+.env
+.env.*
+!.env.example
+
+# Keystore and signing files
 key.properties
 **/*.keystore
 **/*.jks
+
+# Logs
+*.log
+
+# macOS
+.DS_Store
+```
