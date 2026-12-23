@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../data/models/donor_model.dart';
 import '../controllers/donor_controller.dart';
@@ -12,9 +14,7 @@ class DonorListScreen extends ConsumerStatefulWidget {
       _DonorListScreenState();
 }
 
-class _DonorListScreenState
-    extends ConsumerState<DonorListScreen> {
-
+class _DonorListScreenState extends ConsumerState<DonorListScreen> {
   static const Color primaryRed = Color(0xFFD50019);
 
   // Blood groups
@@ -65,9 +65,7 @@ class _DonorListScreenState
     if (!_scrollController.hasClients) return;
 
     if (_scrollController.position.extentAfter < 300) {
-      ref
-          .read(donorControllerProvider.notifier)
-          .loadNextPage();
+      ref.read(donorControllerProvider.notifier).loadNextPage();
     }
   }
 
@@ -90,7 +88,6 @@ class _DonorListScreenState
       backgroundColor: Colors.white,
       body: Column(
         children: [
-
           // Header section
           Container(
             height: 126 + topPadding,
@@ -226,7 +223,6 @@ class _DonorListScreenState
           // API data section
           Expanded(
             child: donorState.when(
-
               // Loading state
               loading: () => const Center(
                 child: CircularProgressIndicator(
@@ -246,22 +242,16 @@ class _DonorListScreenState
                         color: Colors.red,
                         size: 40,
                       ),
-
                       const SizedBox(height: 10),
-
                       const Text('Failed to load donors'),
-
                       const SizedBox(height: 8),
-
                       Text(
                         error.toString(),
                         textAlign: TextAlign.center,
                         maxLines: 4,
                         overflow: TextOverflow.ellipsis,
                       ),
-
                       const SizedBox(height: 15),
-
                       ElevatedButton(
                         onPressed: () {
                           ref
@@ -277,8 +267,6 @@ class _DonorListScreenState
 
               // Success state
               data: (pageData) {
-
-                // Get donor list from DonorPageModel
                 final donors = pageData.donors;
 
                 // Apply blood group filter
@@ -298,7 +286,6 @@ class _DonorListScreenState
 
                 return ListView.separated(
                   controller: _scrollController,
-
                   padding: const EdgeInsets.symmetric(
                     horizontal: 21,
                   ),
@@ -315,7 +302,6 @@ class _DonorListScreenState
                   },
 
                   itemBuilder: (context, index) {
-
                     // Bottom loading indicator
                     if (index == filteredDonors.length) {
                       return SizedBox(
@@ -332,7 +318,17 @@ class _DonorListScreenState
 
                     final donor = filteredDonors[index];
 
-                    return _DonorItem(donor: donor);
+                    return _DonorItem(
+                      donor: donor,
+
+                      // Open Donor Details
+                      onTap: () {
+                        context.push(
+                          '/donor-details',
+                          extra: donor,
+                        );
+                      },
+                    );
                   },
                 );
               },
@@ -347,91 +343,137 @@ class _DonorListScreenState
 // Individual donor row
 class _DonorItem extends StatelessWidget {
   final DonorModel donor;
+  final VoidCallback onTap;
 
   const _DonorItem({
     required this.donor,
+    required this.onTap,
   });
+
+  // Open phone dialer
+  Future<void> _makePhoneCall(BuildContext context) async {
+    if (donor.phoneNumber.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Phone number is not available'),
+        ),
+      );
+      return;
+    }
+
+    final Uri phoneUri = Uri(
+      scheme: 'tel',
+      path: donor.phoneNumber.trim(),
+    );
+
+    try {
+      final launched = await launchUrl(phoneUri);
+
+      if (!launched && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Unable to open phone dialer'),
+          ),
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Unable to open phone dialer'),
+          ),
+        );
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
       height: 74,
-      child: Row(
-        children: [
-
-          // Blood group circle
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: const Color(0xFFE5E5E5),
-                width: 1,
+      child: InkWell(
+        onTap: onTap,
+        child: Row(
+          children: [
+            // Blood group circle
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: const Color(0xFFE5E5E5),
+                  width: 1,
+                ),
+              ),
+              alignment: Alignment.center,
+              child: Text(
+                donor.bloodGroup,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.black,
+                ),
               ),
             ),
-            alignment: Alignment.center,
-            child: Text(
-              donor.bloodGroup,
-              style: const TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.bold,
-                color: Colors.black,
+
+            const SizedBox(width: 15),
+
+            // Donor information
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    donor.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.black,
+                    ),
+                  ),
+
+                  const SizedBox(height: 4),
+
+                  Text(
+                    donor.department,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: Color(0xFF999999),
+                    ),
+                  ),
+                ],
               ),
             ),
-          ),
 
-          const SizedBox(width: 15),
+            const SizedBox(width: 10),
 
-          // Donor information
-          Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  donor.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.black,
-                  ),
+            // Call button - separate from donor details tap
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => _makePhoneCall(context),
+              child: Container(
+                width: 40,
+                height: 40,
+                decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Color(0xFFF2F2F2),
                 ),
-
-                const SizedBox(height: 4),
-
-                Text(
-                  donor.department,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    color: Color(0xFF999999),
-                  ),
+                alignment: Alignment.center,
+                child: const Icon(
+                  Icons.phone,
+                  color: Colors.black,
+                  size: 20,
                 ),
-              ],
+              ),
             ),
-          ),
-
-          const SizedBox(width: 10),
-
-          // Phone icon
-          Container(
-            width: 40,
-            height: 40,
-            decoration: const BoxDecoration(
-              shape: BoxShape.circle,
-              color: Color(0xFFF2F2F2),
-            ),
-            child: const Icon(
-              Icons.phone,
-              color: Colors.black,
-              size: 20,
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
