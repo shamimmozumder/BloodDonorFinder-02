@@ -6,6 +6,7 @@ import '../../features/blood_donor/data/models/donor_model.dart';
 import '../../features/blood_donor/presentation/screens/splash_screen.dart';
 import '../../features/blood_donor/presentation/screens/donor_list_screen.dart';
 import '../../features/blood_donor/presentation/screens/donor_details_screen.dart';
+import '../../features/blood_donor/presentation/screens/filter_screen.dart';
 
 final GoRouter appRouter = GoRouter(
   initialLocation: '/',
@@ -36,6 +37,14 @@ final GoRouter appRouter = GoRouter(
         return DonorDetailsScreen(
           donor: donor,
         );
+      },
+    ),
+
+    // Filter Screen
+    GoRoute(
+      path: '/filters',
+      builder: (context, state) {
+        return const FilterScreen();
       },
     ),
   ],

@@ -112,15 +112,10 @@ class _DonorListScreenState extends ConsumerState<DonorListScreen> {
                     ),
                   ),
 
+                  // Open Filter Screen
                   InkWell(
                     onTap: () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text(
-                            'Filter screen will be added next',
-                          ),
-                        ),
-                      );
+                      context.push('/filters');
                     },
                     child: const Row(
                       children: [

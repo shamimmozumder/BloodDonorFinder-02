@@ -1,13 +1,19 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../data/models/donor_page_model.dart';
+import '../../data/models/blood_finder_resources_model.dart';
+
 import '../../data/datasources/donor_api_service.dart';
 import '../../data/repositories/donor_repository.dart';
+
 import '../../../../core/network/dio_client.dart';
+
 
 // 1. DioClient Provider
 final dioClientProvider = Provider<DioClient>((ref) {
   return DioClient();
 });
+
 
 // 2. DonorApiService Provider
 final donorApiServiceProvider = Provider<DonorApiService>((ref) {
@@ -18,6 +24,7 @@ final donorApiServiceProvider = Provider<DonorApiService>((ref) {
   );
 });
 
+
 // 3. DonorRepository Provider
 final donorRepositoryProvider = Provider<DonorRepository>((ref) {
   final apiService = ref.watch(donorApiServiceProvider);
@@ -27,11 +34,13 @@ final donorRepositoryProvider = Provider<DonorRepository>((ref) {
   );
 });
 
+
 // 4. DonorController Provider
 final donorControllerProvider =
 AsyncNotifierProvider<DonorController, DonorPageModel>(
   DonorController.new,
 );
+
 
 // 5. DonorController
 class DonorController extends AsyncNotifier<DonorPageModel> {
@@ -61,7 +70,6 @@ class DonorController extends AsyncNotifier<DonorPageModel> {
   Future<void> loadNextPage() async {
     final currentData = state.value;
 
-    // Check whether next page can be loaded.
     if (currentData == null ||
         currentData.nextPageUrl == null ||
         _isFetchingNextPage) {
@@ -70,7 +78,7 @@ class DonorController extends AsyncNotifier<DonorPageModel> {
 
     _isFetchingNextPage = true;
 
-    // Show bottom loading indicator.
+    // Show bottom loading indicator
     state = AsyncData(
       DonorPageModel(
         donors: currentData.donors,
@@ -90,7 +98,7 @@ class DonorController extends AsyncNotifier<DonorPageModel> {
         page: currentData.currentPage + 1,
       );
 
-      // Add new donors to the previous donor list.
+      // Append new donors to existing list
       final updatedDonors = [
         ...currentData.donors,
         ...nextPage.donors,
@@ -108,7 +116,7 @@ class DonorController extends AsyncNotifier<DonorPageModel> {
         ),
       );
     } catch (error, stackTrace) {
-      // Keep previously loaded donors if next page fails.
+      // Keep previously loaded donors if next page fails
       state = AsyncData(
         DonorPageModel(
           donors: currentData.donors,
@@ -121,13 +129,55 @@ class DonorController extends AsyncNotifier<DonorPageModel> {
         ),
       );
 
-      // Log the error for debugging.
       // ignore: avoid_print
       print('Next page loading error: $error');
+
       // ignore: avoid_print
       print(stackTrace);
     } finally {
       _isFetchingNextPage = false;
     }
+  }
+}
+
+
+// 6. Blood Group Controller Provider
+final bloodGroupControllerProvider =
+AsyncNotifierProvider<BloodGroupController, List<String>>(
+  BloodGroupController.new,
+);
+
+
+// 7. Blood Group Controller
+class BloodGroupController extends AsyncNotifier<List<String>> {
+
+  @override
+  Future<List<String>> build() async {
+    final apiService = ref.watch(donorApiServiceProvider);
+
+    final response = await apiService.getBloodFinderResources();
+
+    final resources = BloodFinderResourcesModel.fromJson(
+      Map<String, dynamic>.from(response.data),
+    );
+
+    return resources.bloodGroups;
+  }
+
+  // Refresh Blood Groups from API
+  Future<void> refreshBloodGroups() async {
+    state = const AsyncLoading();
+
+    state = await AsyncValue.guard(() async {
+      final apiService = ref.read(donorApiServiceProvider);
+
+      final response = await apiService.getBloodFinderResources();
+
+      final resources = BloodFinderResourcesModel.fromJson(
+        Map<String, dynamic>.from(response.data),
+      );
+
+      return resources.bloodGroups;
+    });
   }
 }

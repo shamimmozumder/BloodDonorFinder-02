@@ -9,6 +9,7 @@ class DonorApiService {
     required this.dioClient,
   });
 
+  // Donor list API
   Future<Response<dynamic>> getDonors({
     int page = 1,
   }) async {
@@ -17,6 +18,15 @@ class DonorApiService {
       queryParameters: {
         'page': page,
       },
+    );
+
+    return response;
+  }
+
+  // Blood Finder Resources API
+  Future<Response<dynamic>> getBloodFinderResources() async {
+    final response = await dioClient.dio.get(
+      'blood-finder-resources',
     );
 
     return response;
